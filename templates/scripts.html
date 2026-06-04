@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+{% block title %}脚本管理{% endblock %}
+{% block page_title %}脚本管理{% endblock %}
+
+{% block topbar_actions %}
+<a href="/scripts/upload" class="btn btn-outline-primary btn-sm">上传</a>
+<a href="/editor" class="btn btn-primary btn-sm">在线编写</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel-card">
+    <div class="card-body">
+        <div class="toolbar mb-3">
+            <label class="text-muted small mb-0">分组</label>
+            <select id="group-select" class="form-select form-select-sm" style="width:auto">
+                <option value="/" {% if current_group=="/" %}selected{% endif %}>根目录</option>
+                {% for g in groups %}
+                <option value="{{g}}" {% if current_group==g %}selected{% endif %}>{{g}}</option>
+                {% endfor %}
+            </select>
+            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#newGroupModal">新建分组</button>
+            <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteGroupModal">删除分组</button>
+            <label class="text-muted small mb-0 ms-2">绑定配置</label>
+            <select id="group-config-bind" class="form-select form-select-sm config-select">
+                <option value="">（不绑定）</option>
+                {% for c in configs %}
+                <option value="{{c}}" {% if group_config==c %}selected{% endif %}>{{c}}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="toolbar">
+            <button class="btn btn-sm btn-success" id="btn-batch-run">批量运行本组</button>
+            <button class="btn btn-sm btn-outline-warning" id="btn-batch-copy">批量复制</button>
+            <button class="btn btn-sm btn-outline-danger" id="btn-batch-delete">批量删除</button>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="card-header">脚本列表</div>
+    <div class="card-body p-0 table-responsive">
+        <table class="table table-hover mb-0 table-compact" id="scripts-table">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" id="check-all"></th>
+                    <th>#</th>
+                    <th>名称</th>
+                    <th>类型</th>
+                    <th>配置</th>
+                    <th>运行状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for script in scripts %}
+                <tr data-name="{{ script.name }}">
+                    <td><input type="checkbox" class="script-check" data-group="{{script.group}}" data-name="{{script.name}}"></td>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ script.name }}</td>
+                    <td>{{ script.type }}</td>
+                    <td>
+                        <select class="form-select form-select-sm config-select script-config-select"
+                                data-group="{{ script.group }}" data-name="{{ script.name }}">
+                            <option value="">（无）</option>
+                            {% for c in configs %}
+                            <option value="{{c}}" {% if script.config_file==c %}selected{% endif %}>{{c}}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td class="status-cell" data-group="{{ script.group }}" data-name="{{ script.name }}">
+                        {% if script.status == "运行中" %}
+                            <a href="javascript:viewScriptLog('{{script.group}}','{{script.name}}')" class="badge bg-warning text-dark text-decoration-none status-badge">运行中</a>
+                            <small class="d-block text-muted elapsed-text">{% if script.elapsed %}{{ script.elapsed }}{% else %}计时中…{% endif %}</small>
+                        {% elif script.status == "成功" %}
+                            <a href="javascript:viewScriptLog('{{script.group}}','{{script.name}}')" class="badge bg-success text-decoration-none">成功</a>
+                            <small class="d-block text-muted">{{ script.run_time }}{% if script.duration_sec %} · {{ script.duration_sec }}s{% endif %}</small>
+                        {% elif script.status == "失败" %}
+                            <a href="javascript:viewScriptLog('{{script.group}}','{{script.name}}')" class="badge bg-danger text-decoration-none">失败</a>
+                            <small class="d-block text-muted">{{ script.run_time }}</small>
+                            {% if script.error_message %}
+                            <span class="status-fail-reason" title="{{ script.error_message }}">{{ script.error_message }}</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="badge bg-secondary status-badge">未运行</span>
+                        {% endif %}
+                    </td>
+                    <td class="btn-group-tight text-nowrap">
+                        <button class="btn btn-sm btn-outline-primary" onclick="editScript('{{script.group}}','{{script.name}}')">修改</button>
+                        <button class="btn btn-sm btn-success" onclick="runScript('{{script.group}}','{{script.name}}')">运行</button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="copyToGroup('{{script.group}}','{{script.name}}')">复制</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteScript('{{script.group}}','{{script.name}}')">删除</button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">当前分组暂无脚本</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- modals: delete group, new group, copy, batch copy, batch run, log -->
+<div class="modal fade" id="deleteGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5>删除分组</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="alert alert-danger small">将删除该分组所有脚本、日志与报告，不可恢复。</div>
+                <input type="text" class="form-control mb-2" id="delete-group-name" readonly>
+                <input type="password" class="form-control" id="delete-group-pwd" placeholder="管理员密码">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" id="confirmDeleteGroup">确认删除</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="newGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5>新建分组</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input class="form-control" id="new-group-name" placeholder="分组名称">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="createNewGroup()">创建</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="copyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5>复制脚本</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="copy_from_group">
+                <input type="hidden" id="copy_filename">
+                <p>文件：<strong id="copy_file_show"></strong></p>
+                <select id="copy_to_group" class="form-select">
+                    <option value="/">根目录</option>
+                    {% for g in groups %}<option value="{{g}}">{{g}}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="confirmCopy()">确认</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="batchCopyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5>批量复制到</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <select id="batchCopyTargetGroup" class="form-select">
+                    <option value="/">根目录</option>
+                    {% for g in groups %}<option value="{{g}}">{{g}}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="confirmBatchCopy">确认</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="batchRunModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5>批量运行 — 当前分组全部脚本</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">运行方式</label>
+                    <select id="batch-run-mode" class="form-select">
+                        <option value="sequential">按序号依次运行</option>
+                        <option value="parallel">全部同时运行（最多10个并发）</option>
+                    </select>
+                </div>
+                <div class="mb-3" id="interval-wrap">
+                    <label class="form-label">顺序执行间隔（秒）</label>
+                    <input type="number" class="form-control" id="batch-run-interval" value="5" min="0" step="1">
+                </div>
+                <p class="text-muted small mb-0">将使用各脚本已选配置文件；完成后可在「测试报告」查看 HTML 报告。</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-success" id="confirmBatchRun">开始运行</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="scriptLogModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5>运行日志</h5>
+                <div>
+                    <button id="gotoLogDirBtn" class="btn btn-sm btn-outline-info me-1">日志目录</button>
+                    <button id="downloadLogBtn" class="btn btn-sm btn-outline-primary me-1">下载</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <pre id="scriptLogContent" class="log-pre">加载中…</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.log-pre { height: 480px; overflow-y: auto; background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; font-size: 0.85rem; margin: 0; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const CURRENT_GROUP = "{{ current_group }}";
+
+document.getElementById('group-select').addEventListener('change', function () {
+    location.href = '/scripts?group=' + encodeURIComponent(this.value);
+});
+
+document.getElementById('group-config-bind').addEventListener('change', function () {
+    const cfg = this.value;
+    const g = document.getElementById('group-select').value;
+    fetch('/api/bind-group-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group: g, config_file: cfg })
+    }).then(r => r.text()).then(msg => {
+        if (msg.includes('✅')) {
+            document.querySelectorAll('.script-config-select').forEach(sel => {
+                sel.value = cfg;
+            });
+        } else alert(msg);
+    });
+});
+
+document.querySelectorAll('.script-config-select').forEach(sel => {
+    sel.addEventListener('change', function () {
+        fetch('/api/bind-script-config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                group: this.dataset.group,
+                name: this.dataset.name,
+                config_file: this.value
+            })
+        });
+    });
+});
+
+document.getElementById('check-all').addEventListener('change', function () {
+    document.querySelectorAll('.script-check').forEach(c => c.checked = this.checked);
+});
+
+function createNewGroup() {
+    const name = document.getElementById('new-group-name').value.trim();
+    if (!name) return alert('请输入分组名');
+    fetch('/api/create-group?name=' + encodeURIComponent(name))
+        .then(() => location.reload());
+}
+
+function copyToGroup(fromGroup, filename) {
+    document.getElementById('copy_from_group').value = fromGroup;
+    document.getElementById('copy_filename').value = filename;
+    document.getElementById('copy_file_show').innerText = filename;
+    new bootstrap.Modal(document.getElementById('copyModal')).show();
+}
+
+function confirmCopy() {
+    fetch('/api/copy-script', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            fromGroup: document.getElementById('copy_from_group').value,
+            filename: document.getElementById('copy_filename').value,
+            toGroup: document.getElementById('copy_to_group').value
+        })
+    }).then(r => r.text()).then(m => { alert(m); location.reload(); });
+}
+
+function deleteScript(group, filename) {
+    if (!confirm('确定删除？')) return;
+    fetch('/api/delete-script', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group, filename })
+    }).then(() => location.reload());
+}
+
+function runScript(group, filename) {
+    fetch(`/api/run-script?group=${encodeURIComponent(group)}&name=${encodeURIComponent(filename)}`)
+        .then(r => r.text())
+        .then(msg => { alert(msg); startStatusPoll(); });
+}
+
+function editScript(group, filename) {
+    location.href = `/editor?group=${encodeURIComponent(group)}&name=${encodeURIComponent(filename)}`;
+}
+
+function getSelectedScripts() {
+    const arr = [];
+    document.querySelectorAll('.script-check:checked').forEach(c => {
+        arr.push({ group: c.dataset.group, name: c.dataset.name });
+    });
+    return arr;
+}
+
+document.getElementById('btn-batch-delete').addEventListener('click', () => {
+    const list = getSelectedScripts();
+    if (!list.length) return alert('请勾选脚本');
+    if (!confirm('删除选中的 ' + list.length + ' 个脚本？')) return;
+    fetch('/api/batch-delete-scripts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scripts: list })
+    }).then(r => r.text()).then(m => { alert(m); location.reload(); });
+});
+
+document.getElementById('btn-batch-copy').addEventListener('click', () => {
+    if (!getSelectedScripts().length) return alert('请勾选脚本');
+    new bootstrap.Modal(document.getElementById('batchCopyModal')).show();
+});
+
+document.getElementById('confirmBatchCopy').addEventListener('click', () => {
+    fetch('/api/batch-copy-scripts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            scripts: getSelectedScripts(),
+            toGroup: document.getElementById('batchCopyTargetGroup').value
+        })
+    }).then(r => r.text()).then(m => { alert(m); location.reload(); });
+});
+
+document.getElementById('batch-run-mode').addEventListener('change', function () {
+    document.getElementById('interval-wrap').style.display =
+        this.value === 'sequential' ? 'block' : 'none';
+});
+
+document.getElementById('btn-batch-run').addEventListener('click', () => {
+    new bootstrap.Modal(document.getElementById('batchRunModal')).show();
+});
+
+document.getElementById('confirmBatchRun').addEventListener('click', () => {
+    const mode = document.getElementById('batch-run-mode').value;
+    const interval = parseFloat(document.getElementById('batch-run-interval').value) || 0;
+    const group = document.getElementById('group-select').value;
+    fetch('/api/batch-run-scripts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group, mode, interval, scripts: null })
+    }).then(r => r.text()).then(m => {
+        alert(m);
+        bootstrap.Modal.getInstance(document.getElementById('batchRunModal')).hide();
+        startStatusPoll();
+    });
+});
+
+document.getElementById('confirmDeleteGroup').addEventListener('click', () => {
+    const group = document.getElementById('delete-group-name').value.trim();
+    const pwd = document.getElementById('delete-group-pwd').value.trim();
+    if (!group || group === '根目录') return alert('不能删除根目录');
+    fetch('/api/delete-group', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ group, password: pwd })
+    }).then(r => r.text()).then(msg => {
+        alert(msg);
+        if (msg.includes('✅')) location.href = '/scripts';
+    });
+});
+
+document.getElementById('deleteGroupModal').addEventListener('show.bs.modal', () => {
+    const g = document.getElementById('group-select').value;
+    document.getElementById('delete-group-name').value = g === '/' ? '根目录' : g;
+});
+
+let logRefreshTimer = null;
+function viewScriptLog(group, name) {
+    const modal = new bootstrap.Modal(document.getElementById('scriptLogModal'));
+    const logEl = document.getElementById('scriptLogContent');
+    function loadLog() {
+        fetch(`/api/script-log-content?group=${encodeURIComponent(group)}&name=${encodeURIComponent(name)}`)
+            .then(t => t.text()).then(s => { logEl.innerText = s; logEl.scrollTop = logEl.scrollHeight; });
+    }
+    loadLog();
+    modal.show();
+    if (logRefreshTimer) clearInterval(logRefreshTimer);
+    logRefreshTimer = setInterval(loadLog, 1500);
+    document.getElementById('scriptLogModal').addEventListener('hidden.bs.modal', () => clearInterval(logRefreshTimer), { once: true });
+    document.getElementById('downloadLogBtn').onclick = () => {
+        window.open(`/api/download-script-log?group=${encodeURIComponent(group)}&name=${encodeURIComponent(name)}`);
+    };
+    document.getElementById('gotoLogDirBtn').onclick = () => {
+        const tg = group === '根目录' ? '/' : group;
+        location.href = `/logs-management?group=${encodeURIComponent(tg)}`;
+    };
+}
+
+let statusPollTimer = null;
+function startStatusPoll() {
+    if (statusPollTimer) return;
+    const group = document.getElementById('group-select').value;
+    statusPollTimer = setInterval(() => {
+        fetch('/api/scripts-status?group=' + encodeURIComponent(group))
+            .then(r => r.json())
+            .then(list => {
+                let anyRunning = false;
+                list.forEach(item => {
+                    const cell = document.querySelector(
+                        `.status-cell[data-name="${CSS.escape(item.name)}"]`
+                    );
+                    if (!cell) return;
+                    if (item.status === '运行中') anyRunning = true;
+                    let html = '';
+                    if (item.status === '运行中') {
+                        html = `<a href="javascript:viewScriptLog('${cell.dataset.group}','${item.name}')" class="badge bg-warning text-dark text-decoration-none">运行中</a>
+                            <small class="d-block text-muted elapsed-text">${item.elapsed || '计时中…'}</small>`;
+                    } else if (item.status === '成功') {
+                        html = `<a href="javascript:viewScriptLog('${cell.dataset.group}','${item.name}')" class="badge bg-success text-decoration-none">成功</a>
+                            <small class="d-block text-muted">${item.run_time || ''}${item.duration_sec != null ? ' · ' + item.duration_sec + 's' : ''}</small>`;
+                    } else if (item.status === '失败') {
+                        html = `<a href="javascript:viewScriptLog('${cell.dataset.group}','${item.name}')" class="badge bg-danger text-decoration-none">失败</a>
+                            <small class="d-block text-muted">${item.run_time || ''}</small>`;
+                        if (item.error_message) {
+                            html += `<span class="status-fail-reason" title="${item.error_message.replace(/"/g,'&quot;')}">${item.error_message}</span>`;
+                        }
+                    } else {
+                        html = '<span class="badge bg-secondary">未运行</span>';
+                    }
+                    cell.innerHTML = html;
+                });
+                if (!anyRunning) {
+                    clearInterval(statusPollTimer);
+                    statusPollTimer = null;
+                }
+            });
+    }, 2000);
+}
+
+{% set ns = namespace(has_running=false) %}
+{% for script in scripts %}{% if script.status == '运行中' %}{% set ns.has_running = true %}{% endif %}{% endfor %}
+{% if ns.has_running %}startStatusPoll();{% endif %}
+</script>
+{% endblock %}

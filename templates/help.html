@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}帮助中心{% endblock %}
+{% block page_title %}帮助中心{% endblock %}
+
+{% block content %}
+<div class="card mb-4 panel-card">
+    <div class="card-header bg-primary text-white">
+        面板功能介绍
+    </div>
+    <div class="card-body">
+        <p>本面板用于统一管理、运行、调度 Python / Shell 自动化脚本，支持：</p>
+        <ul>
+            <li>脚本上传、分类、管理</li>
+            <li>手动立即运行脚本</li>
+            <li>批量运行脚本</li>
+            <li>定时任务调度（APScheduler）</li>
+            <li>实时运行日志查看</li>
+            <li>测试报告记录</li>
+            <li>脚本环境变量配置</li>
+        </ul>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header bg-success text-white">
+        脚本编写规范
+    </div>
+    <div class="card-body">
+        <h5>1. Python 脚本规范</h5>
+        <ul>
+            <li>文件名必须以 <code>.py</code> 结尾</li>
+            <li>建议使用 UTF-8 编码</li>
+            <li>运行结果直接通过 print 输出即可</li>
+            <li>第三方库请提前在环境中安装</li>
+        </ul>
+
+        <h5 class="mt-3">2. Shell 脚本规范</h5>
+        <ul>
+            <li>文件名必须以 <code>.sh</code> 结尾</li>
+            <li>Linux 环境下运行（WSL2 / Linux 部署机）</li>
+            <li>首行建议加 <code>#!/bin/bash</code></li>
+        </ul>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header bg-info text-white">
+        如何上传脚本
+    </div>
+    <div class="card-body">
+        <ol>
+            <li>进入「上传脚本」页面</li>
+            <li>填写脚本名称</li>
+            <li>选择分组与脚本类型（Python/Shell）</li>
+            <li>上传本地脚本文件</li>
+            <li>可配置环境变量（每行一个 KEY=VALUE）</li>
+            <li>点击「上传并保存」完成</li>
+        </ol>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header bg-warning text-dark">
+        如何运行脚本
+    </div>
+    <div class="card-body">
+        <ol>
+            <li>进入「脚本列表」</li>
+            <li>找到要运行的脚本</li>
+            <li>点击「运行」按钮</li>
+            <li>系统自动执行并跳转到日志页面</li>
+            <li>可在「运行日志」查看实时输出</li>
+        </ol>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-dark text-white">
+        示例脚本（可直接复制使用）
+    </div>
+    <div class="card-body">
+        <h5>✅ Python 示例脚本（demo.py）</h5>
+        <pre class="bg-dark text-white p-3 rounded" style="overflow:auto; max-height:300px;">
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+示例测试脚本
+面板会自动捕获 print 内容作为运行日志
+"""
+
+import time
+import os
+
+print("🚀 开始执行 Python 测试脚本")
+print(f"⏰ 当前时间: {time.ctime()}")
+print(f"📦 当前目录: {os.getcwd()}")
+print(f"🌏 环境变量 TEST: {os.environ.get('TEST', '未设置')}")
+
+print("\n✅ 脚本执行成功！")
+        </pre>
+
+        <h5 class="mt-4">✅ Shell 示例脚本（demo.sh）</h5>
+        <pre class="bg-dark text-white p-3 rounded" style="overflow:auto; max-height:300px;">
+#!/bin/bash
+# 示例 Shell 脚本
+
+echo "🚀 开始执行 Shell 脚本"
+echo "⏰ 当前时间: $(date)"
+echo "📦 当前目录: $(pwd)"
+echo "💻 主机名: $(hostname)"
+
+echo -e "\n✅ 脚本执行完成"
+        </pre>
+    </div>
+</div>
+{% endblock %}

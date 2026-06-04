@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}控制台{% endblock %}
+{% block page_title %}控制台概览{% endblock %}
+
+{% block content %}
+<div class="stat-grid">
+    <div class="stat-card primary">
+        <h3>{{ stats.script_count }}</h3>
+        <p>脚本总数</p>
+    </div>
+    <div class="stat-card success">
+        <h3>{{ stats.today_runs }}</h3>
+        <p>今日运行</p>
+    </div>
+    <div class="stat-card danger">
+        <h3>{{ stats.today_failed }}</h3>
+        <p>今日失败</p>
+    </div>
+    <div class="stat-card warning">
+        <h3>{{ stats.running }}</h3>
+        <p>正在运行</p>
+    </div>
+    <div class="stat-card info">
+        <h3>{{ stats.config_count }}</h3>
+        <p>配置文件</p>
+    </div>
+    <div class="stat-card primary">
+        <h3>{{ stats.report_count }}</h3>
+        <p>测试报告</p>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="card-header">最近活动</div>
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 table-compact">
+            <thead>
+                <tr>
+                    <th>时间</th>
+                    <th>分组</th>
+                    <th>脚本</th>
+                    <th>状态</th>
+                    <th>说明</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in stats.recent %}
+                <tr>
+                    <td>{{ r.run_time or '-' }}</td>
+                    <td>{{ r.script_group }}</td>
+                    <td>{{ r.script_name }}</td>
+                    <td>
+                        {% if r.status == '成功' %}
+                        <span class="badge bg-success">成功</span>
+                        {% elif r.status == '失败' %}
+                        <span class="badge bg-danger">失败</span>
+                        {% elif r.status == '运行中' %}
+                        <span class="badge bg-warning text-dark">运行中</span>
+                        {% else %}
+                        <span class="badge bg-secondary">{{ r.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ r.error_message or '-' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">暂无运行记录</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="d-flex gap-2 flex-wrap">
+    <a href="/scripts" class="btn btn-primary">进入脚本管理</a>
+    <a href="/configs" class="btn btn-outline-secondary">管理配置文件</a>
+    <a href="/reports" class="btn btn-outline-secondary">查看测试报告</a>
+</div>
+{% endblock %}

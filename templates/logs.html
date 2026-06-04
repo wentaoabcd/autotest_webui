@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}运行日志{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">运行日志</h2>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between">
+        <span>实时运行日志</span>
+        <button class="btn btn-sm btn-outline-secondary">刷新</button>
+    </div>
+    <div class="card-body">
+        <pre class="bg-dark text-white p-3 rounded" style="height: 500px; overflow-y: auto;">
+暂无运行日志
+        </pre>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}上传脚本{% endblock %}
+{% block page_title %}上传脚本{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="panel-card">
+            <div class="card-header">上传 Python / Shell 脚本到服务器</div>
+            <div class="card-body">
+                <form id="upload-form">
+                    <div class="mb-3">
+                        <label class="form-label">本地脚本文件 <span class="text-danger">*</span></label>
+                        <input type="file" class="form-control" id="script-file" accept=".py,.sh" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">保存文件名（可选，默认使用上传文件名）</label>
+                        <input type="text" class="form-control" id="rename" placeholder="例如 test_bmc">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">目标分组</label>
+                        <select class="form-select" id="upload-group">
+                            <option value="/">根目录</option>
+                            {% for g in groups %}
+                            <option value="{{g}}">{{g}}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">脚本类型</label>
+                        <select class="form-select" id="script-type">
+                            <option value="python">Python (.py)</option>
+                            <option value="shell">Shell (.sh)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">上传并保存</button>
+                    <a href="/scripts" class="btn btn-outline-secondary ms-2">返回列表</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('upload-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById('script-file');
+    if (!fileInput.files.length) return alert('请选择文件');
+    const fd = new FormData();
+    fd.append('file', fileInput.files[0]);
+    fd.append('group', document.getElementById('upload-group').value);
+    fd.append('script_type', document.getElementById('script-type').value);
+    fd.append('rename', document.getElementById('rename').value.trim());
+    const res = await fetch('/api/upload-script', { method: 'POST', body: fd });
+    const msg = await res.text();
+    alert(msg);
+    if (msg.includes('✅')) {
+        const g = document.getElementById('upload-group').value;
+        location.href = '/scripts?group=' + encodeURIComponent(g);
+    }
+});
+document.getElementById('script-file').addEventListener('change', function () {
+    const f = this.files[0];
+    if (!f) return;
+    const ext = f.name.split('.').pop().toLowerCase();
+    document.getElementById('script-type').value = ext === 'sh' ? 'shell' : 'python';
+});
+</script>
+{% endblock %}

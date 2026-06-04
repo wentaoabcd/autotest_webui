@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}系统设置{% endblock %}
+{% block page_title %}系统设置{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="panel-card">
+            <div class="card-header">目录信息</div>
+            <div class="card-body">
+                <dl class="row mb-0 small">
+                    <dt class="col-sm-4">脚本目录</dt><dd class="col-sm-8"><code>{{ script_dir }}</code></dd>
+                    <dt class="col-sm-4">日志目录</dt><dd class="col-sm-8"><code>{{ log_dir }}</code></dd>
+                    <dt class="col-sm-4">配置目录</dt><dd class="col-sm-8"><code>{{ config_dir }}</code></dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="card-header">备份全部脚本</div>
+            <div class="card-body">
+                <p class="text-muted small">打包下载所有分组下的 Python / Shell 脚本（需管理员密码）。</p>
+                <input type="password" class="form-control mb-2" id="backup-pwd" placeholder="管理员密码">
+                <button class="btn btn-primary" id="backup-btn">下载备份 ZIP</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="panel-card">
+            <div class="card-header">管理员密码</div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">原密码</label>
+                    <input type="password" id="old-pwd" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">新密码（至少6位）</label>
+                    <input type="password" id="new-pwd" class="form-control">
+                </div>
+                <button class="btn btn-primary me-2" id="save-pwd-btn">保存密码</button>
+                <button class="btn btn-outline-warning" id="reset-pwd-btn">重置默认</button>
+                <div class="mt-2 text-muted small">默认密码：xiaoxin111111</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('backup-btn').addEventListener('click', async () => {
+    const pwd = document.getElementById('backup-pwd').value.trim();
+    if (!pwd) return alert('请输入密码');
+    const res = await fetch('/api/backup-scripts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pwd })
+    });
+    if (!res.ok) {
+        alert(await res.text());
+        return;
+    }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'scripts_backup.zip';
+    a.click();
+});
+
+document.getElementById('save-pwd-btn').addEventListener('click', () => {
+    fetch('/api/update-admin-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            old_password: document.getElementById('old-pwd').value.trim(),
+            new_password: document.getElementById('new-pwd').value.trim()
+        })
+    }).then(r => r.text()).then(alert);
+});
+
+document.getElementById('reset-pwd-btn').addEventListener('click', () => {
+    if (!confirm('重置为默认密码？')) return;
+    fetch('/api/update-admin-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reset: true })
+    }).then(r => r.text()).then(alert);
+});
+</script>
+{% endblock %}

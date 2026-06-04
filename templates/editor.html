@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}在线编写/修改脚本{% endblock %}
+{% block page_title %}在线编写脚本{% endblock %}
+
+{% block extra_css %}
+<style>
+#code-editor {
+    width: 100%;
+    height: 600px;
+    background-color: #1e1e1e;
+    color: #d4d4d4;
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 12px;
+    font-family: Consolas, monospace;
+    font-size: 14px;
+    line-height: 1.6;
+    resize: none;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card bg-dark text-white panel-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="input-group input-group-sm w-75">
+            <input class="form-control" id="script-name" placeholder="脚本名称（不含后缀）">
+            <select id="script-mode" class="form-select">
+                <option value="python">Python (.py)</option>
+                <option value="shell">Shell (.sh)</option>
+            </select>
+            <input type="hidden" id="original-name">
+        </div>
+        <div>
+            <button class="btn btn-sm btn-primary" id="btn-save">💾 保存</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <textarea id="code-editor"></textarea>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const params = new URLSearchParams(window.location.search);
+const loadGroup = params.get('group');
+const loadName = params.get('name');
+
+if (loadGroup && loadName) {
+    document.getElementById('script-name').value = loadName.replace(/\.[^/.]+$/, "");
+    document.getElementById('original-name').value = loadName;
+
+    fetch(`/api/load-script?group=${encodeURIComponent(loadGroup)}&name=${encodeURIComponent(loadName)}`)
+    .then(res => res.text())
+    .then(code => {
+        document.getElementById('code-editor').value = code;
+        if (loadName.endsWith('.sh')) {
+            document.getElementById('script-mode').value = 'shell';
+        }
+    });
+}
+
+document.getElementById('btn-save').addEventListener('click', function () {
+    const name = document.getElementById('script-name').value.trim();
+    const original = document.getElementById('original-name').value;
+    const mode = document.getElementById('script-mode').value;
+    const code = document.getElementById('code-editor').value;
+
+    if (!name) {
+        alert("请输入脚本名称");
+        return;
+    }
+
+    fetch("/api/save-editor-script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, mode, code, original, group: loadGroup || "/" })
+    }).then(res => res.text()).then(msg => {
+        alert(msg);
+        window.location.href = "/scripts";
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+
+{% block title %}日志管理{% endblock %}
+{% block page_title %}日志管理{% endblock %}
+
+{% block content %}
+<div class="panel-card mb-3">
+    <div class="card-body d-flex justify-content-between align-items-center">
+        <div>
+            <label class="me-2">当前分组：</label>
+            <select id="log-group-select" class="form-select form-select-sm d-inline w-auto">
+                <option value="根目录" {% if current_group in ["根目录", "/"] %}selected{% endif %}>根目录</option>
+                {% for g in groups %}
+                <option value="{{g}}" {% if current_group==g %}selected{% endif %}>{{g}}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <button class="btn btn-sm btn-primary me-2" id="batchDownloadBtn">批量下载</button>
+            <button class="btn btn-sm btn-danger" id="batchDeleteBtn">批量删除</button>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>日志目录列表（按时间倒序）</span>
+    </div>
+    <div class="card-body">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" id="checkAllLog"></th>
+                    <th>序号</th>
+                    <th>日志目录</th>
+                    <th>运行状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in log_dirs %}
+                <tr>
+                    <td><input type="checkbox" class="log-check" data-path="{{log.path}}"></td>
+                    <td>{{ loop.index }}</td>
+                    <td>
+                        <a href="javascript:openLogDir('{{ log.path }}','{{ log.dirName }}')" class="text-primary">
+                            {{ log.dirName }}
+                        </a>
+                    </td>
+                    <td>
+                        {% if log.scriptName and log.scriptName != "" %}
+                            {% if log.status == "运行中" %}
+                            <a href="javascript:viewScriptLog('{{log.group}}','{{log.scriptName}}')"
+                            class="badge bg-warning text-white text-decoration-none">
+                                运行中 📝
+                            </a>
+                            {% elif log.status == "成功" %}
+                            <a href="javascript:viewScriptLog('{{log.group}}','{{log.scriptName}}')"
+                            class="badge bg-success text-white text-decoration-none">
+                                成功 📝
+                            </a>
+                            {% elif log.status == "失败" %}
+                            <a href="javascript:viewScriptLog('{{log.group}}','{{log.scriptName}}')"
+                            class="badge bg-danger text-white text-decoration-none">
+                                失败 📝
+                            </a>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ log.status }}</span>
+                            {% endif %}
+                        {% else %}
+                        <span class="badge bg-secondary">无脚本</span>
+                        {% endif %}
+                        <small class="d-block text-xs text-muted">{{ log.scriptName }}</small>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="downloadLogZip('{{log.path}}')">
+                            下载日志包
+                        </button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteSingleLog('{{log.path}}')">
+                            删除
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center">当前分组暂无日志</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 日志目录内文件弹窗 -->
+<div class="modal fade" id="logDirModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="logDirTitle">日志目录文件</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="logFileList" class="list-group">
+                    加载中...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 日志查看弹窗（和脚本页面共用样式） -->
+<div class="modal fade" id="logViewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header d-flex justify-content-between">
+                <h5>日志内容</h5>
+                <div>
+                    <button id="downloadSingleFileBtn" class="btn btn-sm btn-primary me-2">下载</button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <pre id="log-content" style="height:500px;overflow-y:auto;background:#1a1a1a;color:#f8f8f2;padding:15px;"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 分组切换
+document.getElementById('log-group-select').addEventListener('change', function () {
+    const g = this.value === "根目录" ? "/" : this.value;
+    window.location.href = "/logs-management?group=" + encodeURIComponent(g);
+});
+
+// 全选
+document.getElementById('checkAllLog').addEventListener('change', function () {
+    document.querySelectorAll('.log-check').forEach(c => c.checked = this.checked);
+});
+
+// 打开日志目录（查看内部所有文件）
+function openLogDir(dirPath, dirName) {
+    const modal = new bootstrap.Modal(document.getElementById('logDirModal'));
+    document.getElementById('logDirTitle').innerText = "目录：" + dirName;
+
+    fetch("/api/log-directory-files?path=" + encodeURIComponent(dirPath))
+        .then(r => r.json())
+        .then(files => {
+            let html = "";
+            files.forEach(f => {
+                html += `
+                <a href="javascript:viewSingleLogFile('${f.path}')" class="list-group-item list-group-item-action">
+                    ${f.name}
+                </a>`;
+            });
+            document.getElementById('logFileList').innerHTML = html;
+        });
+    modal.show();
+}
+
+// 查看单个日志文件
+function viewSingleLogFile(filePath) {
+    const modal = new bootstrap.Modal(document.getElementById('logViewModal'));
+    const el = document.getElementById('log-content');
+    el.textContent = "加载中...";
+    modal.show();
+
+    fetch("/api/view-log?file_path=" + encodeURIComponent(filePath))
+        .then(r => r.text())
+        .then(t => {
+            el.textContent = t;
+            document.getElementById('downloadSingleFileBtn').onclick = () => {
+                window.open("/api/download-single-log?path=" + encodeURIComponent(filePath));
+            };
+        });
+}
+
+// 下载整个日志目录 ZIP
+function downloadLogZip(dirPath) {
+    window.open("/api/download-log-zip?path=" + encodeURIComponent(dirPath));
+}
+
+// 单个删除
+function deleteSingleLog(path) {
+    if (!confirm("确定删除？")) return;
+    fetch("/api/delete-log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path })
+    }).then(r => r.text()).then(m => {
+        alert(m);
+        window.location.reload();
+    });
+}
+
+// 批量删除
+document.getElementById('batchDeleteBtn').addEventListener('click', function () {
+    const list = [];
+    document.querySelectorAll('.log-check:checked').forEach(c => {
+        list.push(c.dataset.path);
+    });
+    if (list.length === 0) {
+        alert("请选择要删除的日志");
+        return;
+    }
+    if (!confirm("确定删除选中的 " + list.length + " 个日志目录？")) return;
+
+    fetch("/api/batch-delete-logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paths: list })
+    }).then(r => r.text()).then(m => {
+        alert(m);
+        window.location.reload();
+    });
+});
+// ======================== 查看脚本实时日志（弹窗） ========================
+let logRefreshTimer = null;
+function viewScriptLog(group, name) {
+    const modal = new bootstrap.Modal(document.getElementById('logViewModal'));
+    const logEl = document.getElementById('log-content');
+    logEl.textContent = "加载中...";
+    modal.show();
+
+    // 实时加载日志
+    function loadLog() {
+        fetch(`/api/script-log-content?group=${encodeURIComponent(group)}&name=${encodeURIComponent(name)}`)
+            .then(res => res.text())
+            .then(txt => {
+                logEl.textContent = txt;
+                logEl.scrollTop = logEl.scrollHeight;
+            });
+    }
+
+    loadLog();
+    clearInterval(logRefreshTimer);
+    logRefreshTimer = setInterval(loadLog, 1000);
+
+    // 关闭弹窗停止刷新
+    document.getElementById('logViewModal').addEventListener('hidden.bs.modal', function () {
+        clearInterval(logRefreshTimer);
+    });
+
+    // 下载按钮
+    document.getElementById('downloadSingleFileBtn').onclick = function () {
+        window.open(`/api/download-script-log?group=${encodeURIComponent(group)}&name=${encodeURIComponent(name)}`);
+    };
+}
+
+// ===================== 批量下载（终极版：不跳转、不报500、直接下载） =====================
+document.getElementById('batchDownloadBtn').addEventListener('click', async function () {
+    const paths = [];
+    document.querySelectorAll('.log-check:checked').forEach(c => {
+        paths.push(c.dataset.path);
+    });
+    if (paths.length === 0) {
+        alert("请选择要下载的日志目录");
+        return;
+    }
+
+    try {
+        const res = await fetch("/api/batch-download-logs-zip", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ paths: paths })
+        });
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `batch_logs_${new Date().getTime()}.zip`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+    } catch (err) {
+        alert("批量下载失败：" + err.message);
+    }
+});
+
+</script>
+{% endblock %}

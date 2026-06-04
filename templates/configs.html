@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}配置文件{% endblock %}
+{% block page_title %}配置文件管理{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newConfigModal">新建配置</button>
+{% endblock %}
+
+{% block content %}
+<div class="panel-card">
+    <div class="card-header">configs 目录下的配置文件</div>
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 table-compact">
+            <thead>
+                <tr>
+                    <th>文件名</th>
+                    <th>大小</th>
+                    <th>修改时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in configs %}
+                <tr>
+                    <td><code>{{ c.name }}</code></td>
+                    <td>{{ c.size }} B</td>
+                    <td>{{ c.mtime }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" onclick="editConfig('{{ c.name }}')">编辑</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteConfig('{{ c.name }}')">删除</button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center text-muted py-4">暂无配置文件，请新建</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<p class="text-muted small">
+    配置示例（每行 KEY=VALUE）：BMC_IP=192.168.1.1、BMC_USER=admin、OS_IP=10.0.0.2 等。
+    运行时会作为参数传递：<code>python script.py config1.txt</code>
+</p>
+
+<div class="modal fade" id="newConfigModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="configModalTitle">新建配置文件</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">文件名</label>
+                    <input type="text" class="form-control" id="config-name" placeholder="config1.txt">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">内容</label>
+                    <textarea class="form-control font-monospace" id="config-content" rows="12"
+                        placeholder="BMC_IP=192.168.1.10&#10;BMC_USER=admin&#10;BMC_PASSWORD=pass&#10;OS_IP=10.0.0.5&#10;OS_USER=root"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="save-config-btn">保存</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let editingName = null;
+
+function editConfig(name) {
+    editingName = name;
+    document.getElementById('configModalTitle').innerText = '编辑: ' + name;
+    document.getElementById('config-name').value = name;
+    document.getElementById('config-name').readOnly = true;
+    fetch('/api/config-content?name=' + encodeURIComponent(name))
+        .then(r => r.text())
+        .then(t => { document.getElementById('config-content').value = t; });
+    new bootstrap.Modal(document.getElementById('newConfigModal')).show();
+}
+
+document.querySelector('[data-bs-target="#newConfigModal"]').addEventListener('click', () => {
+    editingName = null;
+    document.getElementById('configModalTitle').innerText = '新建配置文件';
+    document.getElementById('config-name').value = '';
+    document.getElementById('config-name').readOnly = false;
+    document.getElementById('config-content').value = '';
+});
+
+document.getElementById('save-config-btn').addEventListener('click', () => {
+    const name = document.getElementById('config-name').value.trim();
+    const content = document.getElementById('config-content').value;
+    if (!name) { alert('请输入文件名'); return; }
+    const url = editingName ? '/api/configs' : '/api/configs';
+    const method = editingName ? 'PUT' : 'POST';
+    fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, content })
+    }).then(r => r.text()).then(msg => {
+        alert(msg);
+        if (msg.includes('✅')) location.reload();
+    });
+});
+
+function deleteConfig(name) {
+    if (!confirm('确定删除 ' + name + '？')) return;
+    fetch('/api/configs/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+    }).then(r => r.text()).then(msg => { alert(msg); location.reload(); });
+}
+</script>
+{% endblock %}

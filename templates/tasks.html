@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}定时任务{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">定时任务管理</h2>
+
+<div class="d-flex justify-content-between mb-3">
+    <button class="btn btn-primary">+ 创建定时任务</button>
+</div>
+
+<div class="card">
+    <div class="card-header">任务列表</div>
+    <div class="card-body">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>任务ID</th>
+                    <th>关联脚本</th>
+                    <th>定时规则</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td colspan="5" class="text-center">暂无任务</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

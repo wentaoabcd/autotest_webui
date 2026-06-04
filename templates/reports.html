@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}测试报告{% endblock %}
+{% block page_title %}测试报告{% endblock %}
+
+{% block content %}
+<div class="toolbar mb-3">
+    <label class="text-muted small mb-0">分组</label>
+    <select id="report-group-select" class="form-select form-select-sm" style="width:auto">
+        <option value="/" {% if current_group=="/" %}selected{% endif %}>根目录</option>
+        {% for g in groups %}
+        <option value="{{g}}" {% if current_group==g %}selected{% endif %}>{{g}}</option>
+        {% endfor %}
+    </select>
+</div>
+
+<div class="panel-card">
+    <div class="card-header">批量运行生成的 HTML 报告</div>
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 table-compact">
+            <thead>
+                <tr>
+                    <th>报告</th>
+                    <th>总计</th>
+                    <th>成功</th>
+                    <th>失败</th>
+                    <th>时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in reports %}
+                <tr>
+                    <td>{{ r.report_name }}</td>
+                    <td>{{ r.total }}</td>
+                    <td><span class="text-success">{{ r.passed }}</span></td>
+                    <td><span class="text-danger">{{ r.failed }}</span></td>
+                    <td>{{ r.created_at }}</td>
+                    <td>
+                        <a class="btn btn-sm btn-primary" target="_blank"
+                           href="/reports/view?group={{ r.script_group|urlencode }}&file={{ r.report_name|urlencode }}">查看</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">该分组暂无报告</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('report-group-select').addEventListener('change', function () {
+    location.href = '/reports?group=' + encodeURIComponent(this.value);
+});
+</script>
+{% endblock %}
